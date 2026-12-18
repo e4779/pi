@@ -1,0 +1,11 @@
+name: build-freshest
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/p4-build.yml
+    with:
+      sha: ae0b01d516105dd4b77c98b4c9f87251d24ddcae
+      retention-days: 7
