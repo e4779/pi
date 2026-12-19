@@ -1,27 +1,11 @@
 name: build-freshest
-
-# Своя сборка p4 из мэйна апстрима: workflow_dispatch с входом sha (по умолчанию — цель ниже),
-# вызывает апстримовский p4-build.yml. Артефакт p4-build.tar живёт retention-days.
 on:
   workflow_dispatch:
-    inputs:
-      sha:
-        description: Full SHA of the commit to build (иначе берётся дефолт ниже)
-        required: false
-        type: string
-        default: b26feb748c83e678aecd1945bf9706cde0b2b278
-      retention-days:
-        description: Сколько дней хранить артефакт
-        required: false
-        type: number
-        default: 7
-
 permissions:
   contents: read
-
 jobs:
   build:
     uses: ./.github/workflows/p4-build.yml
     with:
-      sha: ${{ inputs.sha || 'b26feb748c83e678aecd1945bf9706cde0b2b278' }}
-      retention-days: ${{ inputs.retention-days || 7 }}
+      sha: b26feb748c83e678aecd1945bf9706cde0b2b278
+      retention-days: 7
