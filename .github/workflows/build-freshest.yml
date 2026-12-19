@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Full SHA of the commit to build (по умолчанию — цель из коментария ниже)
+        description: Full SHA of the commit to build (иначе берётся дефолт ниже)
         required: false
         type: string
         default: b26feb748c83e678aecd1945bf9706cde0b2b278
