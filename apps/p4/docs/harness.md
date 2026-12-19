@@ -20,7 +20,10 @@ In `plugins/harness/`: `contract.ts` (`ConversationKey`, `Location`, `ModelChoic
 the agent, from `harness-part.ts` (what a part and a tool are made of): `thingHarness` and its parts' registries (`thing-harness.ts`), `thingTools` and
 `KindTools` (`thing-tools.ts`), `SessionObjects`, `defineTool`, `getThing`, `makeAsAgents`), the agents' things tools
 (`agent-tools.ts`, `open-tool.ts`, `rename-tool.ts`, `remove-tool.ts`, `archive-tool.ts`, `move-tool.ts`
-(`parent-move.ts`: a workspace's parent with Move): the extension `pi.harness.things`, its cards in `web.tsx`), `shown-things.ts` (what the agents show the people viewing the session: the worker's `Shows`, which `open`
+(`parent-move.ts`: a workspace's parent with Move): the places and things tools, given through `pi.harness.places`
+(`places-kind.ts`), their cards in `web.tsx`), the agent tools pieces (`agent-tools-interface.ts`: `AgentToolsV1` and its
+heading; `tool-switches.ts`, `tool-switches-server.ts`, `tool-switches-worker.ts`, `tool-switches-page.tsx`: the block
+of a kind that only switches tools; `managed-tools.ts`, `manage-row.tsx`: the `manage` switch's part, guard and row), `shown-things.ts` (what the agents show the people viewing the session: the worker's `Shows`, which `open`
 emits on and any part may, re-exposed as `ShownThings { session }`'s event, which the coding app's session frame
 holds and opens in its area), `tool-allowlist.ts`
 (a subagent's tools allowlist as its Durable tools filter), `runtime.ts` (open, ready, resume, submit, end), `agent-parts.ts` and `installs.ts` (calling parts,
@@ -29,20 +32,26 @@ installing them), `settings.ts` (choices into Durable), `codemode.ts`.
 A worker facet imports the harness's contract from `@earendil-works/p4/v1/worker/harness` (bundled into the facet as
 a copy, like every built-in's contract): `thingTools`, `workspaceTools`, `thingHarness`, `defineTool` (Durable's, typed
 with Pi Roam's `direct?` and `scope?`), `answered`, `getThing`, `getThingWith`, `makeAsAgents`, `makeWorkspaceAsAgents`,
-`inEffectAt`, `noPlace`, `MAKER_NOTE`, `WORKSPACE_FROM`, `againWhen`, the types `SessionObjects`, `HeldThing` and
-`KindToolsDeclaration`. From the base's `@earendil-works/p4/v1/worker` (the worker loads one instance): `chord`,
+`inEffectAt`, `noPlace`, `MAKER_NOTE`, `WORKSPACE_FROM`, `againWhen`, `againAll`, `switchedTools`, `switchesTools`,
+`managedPart`, `managedTools`, the types `SessionObjects`, `HeldThing` and `KindToolsDeclaration`. The agent tools'
+other pieces: `AgentToolsV1`, `toolSwitches`, `switchesValue`, `switchOf`, `MANAGE`, `CodemodeKind`, `PlacesToolsKind`
+from `/v1/harness`; `serveToolSwitches` from `/v1/server/harness`; `switchesPage`, `ManageRow`, `LimitRow` from
+`/v1/web/harness`. From the base's `@earendil-works/p4/v1/worker` (the worker loads one instance): `chord`,
 `hold`, and Durable's values (`hook`, `ToolTask`, `defineExtension`, `section`). Schemas (`obj`, `str`, `opt`, ...),
 `agentTool`, `Workspace`, `WorkspaceId`, `withTicks` and `defineFacet` come from `@earendil-works/p4/v1`.
 
 ### Acting or shaping
 
-- **Acting kinds** (what the agent works on: documents, session defaults, the session (its own settings too), plain and
-  project workspace kinds, coding tools' make/read/switch) give tools with `thingTools(self, Kind, declaration)` or
+- **Acting kinds** (what the agent works on: documents, session defaults, the session (its own settings, and another
+  session's), plain and project workspace kinds, every agent tools kind's own make/config/switch/configure) give tools with
+  `thingTools(self, Kind, declaration)` or
   `workspaceTools(self, WorkspaceKind, declaration)`. Nothing is held for them; each tool opens what it acts on for
   its call.
 - **Shaping kinds** (what the agent is: coding tools' Durable tools, machines, model providers) give a part with
   `thingHarness(self, Kind, part)`, called with the things of the kind the agent holds. A kind may be both (coding
-  tools): one extension, the part's tools first.
+  tools): one extension, the part's tools first. A kind with no part of its own, held only through an interface's
+  part, may be registered by name with `lazyKindHarness(self, name, () => Kind)`: the kind is made when a thing of it
+  is first held (the providers' 44 built-in kinds, none of them made at a worker's start).
 - **Text that depends on things** (counts, names) is shaping: an acting kind tells every request only its namespace
   line (its `description`); its `instructions` reach the model on demand, through `api(kind)` and code mode's
   discovery, not in every request.
@@ -167,9 +176,10 @@ function edit() {
   | Parameter | Source |
   |---|---|
   | `workspace` (a make's place, `things`' place) | `pi__things__workspace__workspaces` (a row's `workspace`) |
-  | a thing's id (`document`, `defaults`, `codingTools`, `tally`) | `pi__things__workspace__things` (a row's `thing`) or a make's answer |
+  | a thing's id (`document`, `defaults`, `tally`; an agent tools kind's own tools: `thing`) | `pi__things__workspace__things` (a row's `thing`) or a make's answer |
   | `machine` (a project's) | a row's `thing` from `pi__things__workspace__things({ kind: "pi__environments__machine" })` |
   | `under` (`workspaces`) | a row's `workspace` |
+  | `to` (`move`, `preview-move`) | `pi__things__workspace__workspaces` (a row's `workspace`) |
 
 ### A part (shaping)
 
@@ -338,7 +348,7 @@ await host.root(async (root) =>
   await (await getThingWith(CodingToolsKind, codingTools, "edit", ctx)).switchTool({ tool, on }, ctx);
   ```
 
-  Session defaults' `edit` tool does the same with `setFields` (only the fields given).
+  Session defaults' `configure` tool does the same with `setFields` (only the fields given).
 - **Context last:** pass the tool's `context` on, so Stop cancels the call on the server.
 - **An object for one call:** `chord(async (ctx) => (await ctx.get(Contract, params)).method(...), context)` runs as the
   session's worker and releases what it took when it settles.
@@ -375,10 +385,13 @@ said to each other since the agent last heard, `OpenHarness.submit`'s `chat`; `s
 tells it how to read the `<mention>` blocks after an input's said text, and how to name a file, a person or a thing in
 its answers so the transcript draws its chip (target-api §18, "An answer's mentions"). The docs plugin's `identity`
 section (`plugins/docs/identity-section.ts`, also always installed) tells it what it is (Pi, the agent of Pi Roam, in
-its owner's Pi) and to read the docs before guessing about Pi Roam; its text is fixed, about 110 tokens. A key is unique in the part and
-`instructions` is reserved; a tagged section's key matches `^[a-z][a-z0-9_-]*$` (it is the tag), an untagged one's
-(`tag: false`) is any non-empty text (the AGENTS.md files' sections are keyed by the file's path). The machine part's
-section reads the request's environment:
+its owner's Pi) and to read the docs before guessing about Pi Roam, about 110 tokens; while the agents hold Work on
+This device (the holding's This device, as published) also where Pi Roam's code is on this machine (`PI_ROAM_CODE`, the
+same folders in the server and the worker), about 140 to 200 tokens more, most of them the paths. Its text changes only
+with the docs tools' switch and that Work, so it is one system entry for the conversation, read from the provider's
+cache after. A key is unique in the part and `instructions` is reserved; a tagged section's key matches
+`^[a-z][a-z0-9_-]*$` (it is the tag), an untagged one's (`tag: false`) is any non-empty text (the AGENTS.md files'
+sections are keyed by the file's path). The machine part's section reads the request's environment:
 
 ```ts
 // environments/worker.ts (whereSection)
@@ -420,16 +433,18 @@ plugin asks people and delivers the answer (Durable's `harness.signal()` with th
 - Never `terminate` as a gate: it ends a run only when every call of the round asks for it.
 
 Hooks and sections in every conversation come from an always-installed extension: `self.contribute(HarnessPlugins,
-[defineExtension({ name, hooks, sections })])`. No tools there: a place couldn't switch them off; tools come through an
-agent tools kind ("Agent tools" above). `HarnessSettings` gives Durable's
+[defineExtension({ name, hooks, sections })])`. By convention no tools there: a place couldn't switch them off, so
+Pi Roam's own tools come through an agent tools kind ("Agent tools" above); the harness still installs tools an
+always-installed extension gives (test plugins, `walk__wait`). `HarnessSettings` gives Durable's
 run settings (`retry`, `compaction`, ...): each top-level field has one owner, a second is reported. A field no plugin
 sets is Pi Roam's where it has one: `steeringMode` and `followUpMode` are `"all"` (queued steers join the run's next
 step together, queued follow-ups one next run: two subagents' reports are read in one turn), else Durable's default.
 
 ### Agent tools: every tool set switchable
 
-Every set of tools the agents get is given by a thing, so a place can switch each tool off: no tool set is always
-installed. A kind that gives tools implements the agent tools interface (`AgentToolsV1` from `/v1/harness`, no members):
+Every set of tools a part gives the agents is given by a thing, so a place can switch each tool off (an acting kind's
+tools are installed always, an agent tools kind's own make/config/switch/configure among them, each gated by its
+switches where they apply). A kind that gives tools implements the agent tools interface (`AgentToolsV1` from `/v1/harness`, no members):
 a place's Settings shows all of them under one heading, "Agent tools", as it shows model providers under theirs. Each
 is an `override` kind seeded in Pi: the nearest held with Use decides, a place overrides Pi's (Override here) or hides
 it (none of its tools there), and a quiet place holds none.
@@ -453,33 +468,50 @@ switchesTools(self, DocsToolsKind, { description, instructions, names: DOCS_SWIT
 // tools that kept older names keep their namespace, the part's own: switchedTools(self, Kind, tools, { name, description })
 
 // web.tsx: its Settings part and make form, worded as the coding tools' are: the kind's note, one row per switch in a
-// person's words (a line under it where there is something to know), then "Manage these tools" (`manage`)
+// person's words (a line under it where there is something to know), then "Agents pick their own tools" (`manage`)
 switchesPage(self, DocsToolsKind, {
 	title: messages.message("kindTitle"),
 	icon: DescriptionIcon,
-	note: messages.message("toolsNote"), // "Which tools for reading Pi Roam's documentation the agents here may use."
+	note: messages.message("toolsNote"), // "Agents read Pi Roam's documentation and every plugin's, to learn …"
 	hiddenLine: messages.message("toolsHidden"), // "Disabled here: agents here and below get no docs tools."
 	switches: DOCS_SWITCHES,
 	labels: { list: { label: messages.message("toolList") }, read: { label: messages.message("toolRead") } },
 });
 ```
 
+A tool added later is a switch more, and the switches are in the kind's schemas and its value's: the kind's next
+version (`Kind.evolve` with `switchSchemas(TOOLS)`'s `Tool` and `Disabled`: `state("disabled", Disabled)`,
+`method("switchTool", …)`, its `input`), the value at the next version (`switchesValue(TOOLS, { version: 2, migrate })`:
+an older value is a list of switches the new version knows, kept as it is), and `serveToolSwitches`' `older` naming
+each earlier version's switches, so a holder of one reads and is answered those alone (`plugins/control/contract.ts`,
+`plugin-tools.ts`; its test opens a store version 1 wrote).
+
 `switchedTools` follows the switches, not only the grant: a flip gives the part again, so the next request lacks the
 tool, and a call is checked again (its thing still the nearest, Use held, its switch on now). A section that must stay
 whatever the switches (docs' `identity`, the things tools' `where`) stays in an always-installed extension. The kind's
 own tools are always `make`, `config` (read its switches and values), `switch` (one tool on or off) and, for a kind with
 values, `configure` (the values given); made and switched by people at Editor and agents at Admin, so a session's own
-agents use the tools but don't switch them. One more switch, `manage` ("Manage these tools"), gives or withholds the
+agents use the tools but don't switch them. One more switch, `manage` ("Agents pick their own tools"), gives or withholds the
 kind's own tools where its thing is in effect (a call checks again); with nothing held they are given, so an agent may
-make the first. With every switch off, the namespace's line goes too. A kind with values of its own (coding tools' output limits, code mode's
-budget, context tools' search hits) declares them beside `disabled` and serves its own part (`plugins/tools`,
-`plugins/context`). Off, a tool is gone with no trace for the agents but the kind's own tools. A switch applies from the
-next request: a script already running keeps its tools until it ends.
+make the first. With every switch off, the namespace's line goes too. A kind's namespace instructions (`api()`'s) hold only
+what every tool of it needs (docs' ids); a tool's own rules go in its description, so they go with its switch and no
+text depends on which tools are on. Off, a tool is gone with no trace for the agents but the kind's own tools. A switch
+applies from the next request: a script already running keeps its tools until it ends.
+
+A kind with values of its own (coding tools' output limits, code mode's budget, context tools' search hits), or whose
+things do more than switch (port forwards: people see and manage the forwards there), declares its kind and serves its
+part itself, with the same pieces: `manage` in its `disabled` (`MANAGE`, `/v1/harness`), its part spreading
+`managedPart(off)` and giving itself again when a switch flips, its own tools wrapped in `managedTools(here, Kind,
+tools)` (`/v1/worker/harness`), and `ManageRow` last in its page's switches (`/v1/web/harness`). Its switches and values
+are a value per thing of its plugin (code mode's, context tools', port forwards'), or its own store where one came first
+(coding tools, model tools, subagents). Every page opens with what the agents do with the tools ("Agents read, write
+and edit files and run commands on the machine their session works on."), one row per tool in a person's words, a line
+under a row only where there is something to know.
 
 The kinds: coding tools (`pi.tools.coding`), model tools (`pi.model-tools.tools`), subagents (`pi.subagents.tools`),
 code mode (`pi.harness.codemode`), context tools (`pi.context.tools`: search, read, handoff), places and things
 (`pi.harness.places`: `pi__things__workspace`), docs (`pi.docs.tools`), terminal tools (`pi.terminals.tools`), review
-tools (`pi.vcs.tools`), plugin tools (`pi.control.tools`: `pi__control__plugins`).
+tools (`pi.vcs.tools`), plugin tools (`pi.control.tools`: `pi__control__plugins`), port forwards (`pi.ports.forwards`).
 
 ### Handing off to fresh context
 
@@ -527,7 +559,8 @@ heading of its level; `part` the n-th of `parts` pieces of at most 30,000 charac
 (a script's answer is cut past 40,000 characters, so return a part or what you searched out, not a whole doc);
 `outline: true` the headings with their keys and sizes, by `page`. `pi:target-api`, `pi:things` and `pi:sessions` are
 read by section only, their title's key answering only their introduction. Paths of the files come only to a session
-whose agents hold Work on This device.
+whose agents hold Work on This device, and so does the list's `root`: where Pi Roam's code is (`{ root, plugins, api,
+web, chord, chordDocs, durable, ai }`, each a full path).
 
 ```ts
 const outline = await tools.pi__docs__tools__read({ doc: "pi:recipes", outline: true });
@@ -613,7 +646,7 @@ const document = await chord((ctx) => makeAsAgents(here, workspace, DocumentKind
 
 A make that changes the agent's own tools (coding tools on the session's path) reads everything it needs before the
 write (a failure there fails the call with nothing written) and waits on `given` after it. Its answer is
-`{ codingTools, applies }`: `elsewhere` off the session's path at once; on it, `in-effect` (the give has it last),
+`{ thing, applies }`: `elsewhere` off the session's path at once; on it, `in-effect` (the give has it last),
 `overridden` (a nearer one comes after it) or `not-yet` (no give within the bound, a withdrawal). The one case
 without an answer: a Stop while it waits ends the call with the thing made. The make is not retried: a second make
 there is refused ("one lives there already").
@@ -622,14 +655,16 @@ there is refused ("one lives there already").
 
 A subagent's tools allowlist (`SessionSettings.conversations[key].tools`, the main agent's choice on A) becomes the
 conversation's Durable tools filter (`tool-allowlist.ts`), made from the tools installed now and again when they change
-(code mode with its section only when the allowlist names `codemode` or a code-mode namespace; a namespace's tools
-only by its name, whole: an exact name selects only a tool the model calls, never a namespace's member);
+(a namespace's tools only by its name, whole: an exact name selects only a tool the model calls, never a namespace's
+member; the subagent tools a subagent may call, `pi__subagents__tools__send`, `__answer` and `__list`, always, with
+code mode and its section, so every subagent can message the main agent and its siblings; else code mode only when the allowlist names `codemode` or a
+code-mode namespace);
 a one-shot subagent's reply schema (`reply`) becomes a direct `reply` tool in an extension only its conversation selects
 (`reply.ts`: the harness's base selection leaves every reply extension out), installed once and uninstalled when the
 subagent is archived; its `afterTools` hook ends the run after a round in which a `reply` call passed (the
 always-installed `pi.harness.replies` extension's task). A subagent's model cleared (`model: null`) takes its owner
 conversation's agent's model again. Settings that ended before any were known (`known: false`) want nothing anywhere.
-The subagents plugin (`plugins/subagents/`) owns the rest: the `subagent` tool, its anchor and carrier tasks, the
+The subagents plugin (`plugins/subagents/`) owns the rest: the subagent tools (behind code mode), their anchor and carrier tasks, the
 archive follower ([target-api.md](target-api.md) §9, "Subagents").
 
 ## Rules
@@ -756,7 +791,7 @@ From Durable's spec §12 (read it once before writing hooks or tasks):
 Paths under `apps/p4/plugins/`.
 
 - An acting kind's tools: `markdown-documents/worker.ts` (the whole file), `sessions/tools.ts` (an Override here make, a partial
-  `edit`) and `sessions/session-tools.ts` (a workspace make, the session's own read and edit, and its archive,
+  `edit`) and `sessions/session-tools.ts` (a workspace make, the session's own config and configure, another session's too, and its archive,
   `sessions/archive-own.ts`).
 - A part reading a registry from an object, following a thing's state with `againWhen` and checking it again at the
   call: `tools/worker.ts` (its facet's `contribute`, `codingTool`).

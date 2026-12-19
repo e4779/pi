@@ -1,6 +1,6 @@
 // Tool switches on the page (`toolSwitches`, target §18, §20 "Override here"): a tool switches kind's page, its Settings
 // part and its make form, worded as the coding tools' are: the kind's note, one switch row per tool in plain words (a
-// line under it where there is something to know), then Manage these tools. A flip switches only its tool
+// line under it where there is something to know), then Agents pick their own tools (`manage`). A flip switches only its tool
 // (`switchTool`), so another person's flip meanwhile stays. One column, desktop and phone alike.
 
 import { Stack } from "@earendil-works/elanor-react";
@@ -15,13 +15,12 @@ import {
 	thingPage,
 	useAction,
 	useMakeState,
-	useMessages,
 	useMessageText,
 	useOverriddenStart,
 	useWatch,
 } from "@earendil-works/p4/v1/web";
 import { type ComponentType, useState } from "react";
-import { messages } from "./messages.ts";
+import { ManageRow } from "./manage-row.tsx";
 import { MANAGE } from "./tool-switches.ts";
 
 /** A switch's row: what the tool does in a person's words, and a line under it where there is something to know. */
@@ -155,7 +154,6 @@ function Switches({
 	readonly onSwitch: ((name: string, on: boolean) => void) | undefined;
 	readonly words: Words;
 }) {
-	const { t } = useMessages(messages);
 	const text = useMessageText();
 	return (
 		<RowList data={{ "data-switches": "" }}>
@@ -169,13 +167,7 @@ function Switches({
 					onChange={onSwitch === undefined ? undefined : (on) => onSwitch(name, on)}
 				/>
 			))}
-			<SwitchRow
-				checked={!off.includes(MANAGE)}
-				data={{ "data-switch": MANAGE }}
-				description={t("switchesManageLine")}
-				label={t("switchesManage")}
-				onChange={onSwitch === undefined ? undefined : (on) => onSwitch(MANAGE, on)}
-			/>
+			<ManageRow off={off} onSwitch={onSwitch === undefined ? undefined : (on) => onSwitch(MANAGE, on)} />
 		</RowList>
 	);
 }

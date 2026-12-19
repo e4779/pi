@@ -1,5 +1,5 @@
-// The control plugin on a session's worker: the agents' apply, restart, config, list, switch and plugin source tools
-// (target §6).
+// The control plugin on a session's worker: the agents' apply, restart, config, errors, list, switch and plugin source
+// tools (target §6).
 // Each call holds `pi.control.agent-plugins { session }` for its call scope, which asks at the call whether the
 // session's agents hold Work on This device. When the object answering `apply` was replaced before it returned (a
 // reload of the server facet), the answer says only that: a rollout that already started continues, one still queued
@@ -40,6 +40,7 @@ import { answered, defineTool, switchedTools, switchesTools } from "@earendil-wo
 import {
 	type AgentApplied,
 	AgentConfig,
+	AgentPageErrors,
 	AgentPluginList,
 	AgentPlugins,
 	APPLIED,
@@ -64,12 +65,14 @@ import {
 	SourcesChanged,
 	SwitchedAnswer,
 } from "./contract.ts";
+import { appliedPageErrorsLine, pageErrorLines } from "./page-error-lines.ts";
 import { controlPlugin } from "./plugin.ts";
 import {
 	APPLY_TOOL,
 	CHECK_UPDATES_TOOL,
 	CONFIG_TOOL,
 	CONTROL_TOOLS,
+	ERRORS_TOOL,
 	INSTALL_TOOL,
 	LIST_TOOL,
 	NEW_TOOL,
@@ -120,6 +123,7 @@ export default defineFacet((host, self) => {
 				applyTool(session),
 				restartTool(session),
 				configTool(session),
+				errorsTool(session),
 				listTool(session),
 				switchTool(session),
 				...sourceTools(session),
@@ -129,7 +133,8 @@ export default defineFacet((host, self) => {
 				name: CONTROL_TOOLS,
 				description:
 					"Apply your edits of Pi's plugins (their files on the server's machine), restart the server for " +
-					"edits of its own code, read its config files (why a value is what it is), list the plugins, " +
+					"edits of its own code, read its config files (why a value is what it is), read the errors " +
+					"people's pages hit in the plugins' page code, list the plugins, " +
 					"turn plugins on and off, install, update, remove and retry plugin sources (npm, git, a " +
 					"folder), and make a new plugin; each needs Work on This device.",
 			},
@@ -145,11 +150,14 @@ function applyTool(session: SessionId) {
 			"Builds the plugins whose files changed and loads them on the server and in every session's worker (this " +
 			"one too), as `pi-roam apply` does; the pages get the new web scripts published and load them after this call " +
 			"answers, so a web facet that builds but fails to load in a page shows in the next apply's web step (and on " +
-			"the Plugins page and in the server log). While a file of the page's base code changed the web step " +
+			"the Plugins page and in the server log); errors a page hits later while it runs (a view throwing, a " +
+			`handler, a promise) are not in this answer: read them with ${ERRORS_TOOL} after a change to page code. ` +
+			"While a file of the page's base code changed the web step " +
 			"publishes nothing and fails `base code changed: restart first` with those files: restart " +
 			`(${RESTART_TOOL}), then apply. ` +
-			'Answers `{ kind: "applied", plugins, record }`: the plugins it ' +
-			"added, changed or removed, and the apply's record (each step's hosts, what failed there with Chord's " +
+			'Answers `{ kind: "applied", plugins, record, pageErrors }`: the plugins it ' +
+			"added, changed or removed, those of them with page errors now (`pageErrors`; an apply that published a " +
+			"plugin's page code anew clears its own), and the apply's record (each step's hosts, what failed there with Chord's " +
 			"`file:line:column: text` lines or a page's `failed to load in a page: …`, the step that stopped it, and " +
 			`\`restartNeeded\`: the files of Pi's own code that changed, which only a restart loads: ${RESTART_TOOL}, ` +
 			"which first checks that the checkout is installed and built (`npm ci --ignore-scripts`, `npm run build`)). " +
@@ -218,8 +226,7 @@ function restartTool(session: SessionId) {
 				const ref = await ctx.get(AgentPlugins, { session });
 				const now = ref.started.value;
 				// Kept before the ask: a rerun after the restart meets a server started later and asks no second restart.
-				if ((await api.memo(RESTART_FROM, now, context)) !== now)
-					return { failedStarts: ref.failedStarts.value, log: ref.log.value };
+				if ((await api.memo(RESTART_FROM, now, context)) !== now) return ref.howStarted({}, ctx);
 				await ref.restart({}, ctx);
 				return undefined;
 			}, context);
@@ -250,7 +257,8 @@ function configTool(session: SessionId) {
 			"`pi-roam config` prints them: per file its layers (device policy, this Pi), where each source's chain of links " +
 			"ends, the values its file lets show (others as `(set)`), its problems (a file that doesn't parse, an owner " +
 			"or mode refused), and each owner's entries (applied, not applied, waiting, held, next start) with why. " +
-			"Answers why a setting is what it is (`bash` off: the coding tools' entry). `check: true` reads every file " +
+			"Answers why a setting is what it is (for example why `bash` is off: the coding tools' entry says). `check: " +
+			"true` reads every file " +
 			"again first and waits for every owner's report (`checked` false when one didn't come). Values that may be " +
 			"secret are never shown. Needs Work on This device.",
 		parameters: obj({ check: opt(bool()) }),
@@ -269,6 +277,41 @@ function configTool(session: SessionId) {
 	});
 }
 
+/**
+ * `errors`: the errors people's pages hit while they run, each attributed to its plugin and mapped to its file, the
+ * newest first: what an apply's answer can't say (the pages run the new code after it).
+ */
+function errorsTool(session: SessionId) {
+	return defineTool({
+		name: ERRORS_TOOL,
+		description:
+			"Lists the errors people's pages of this Pi hit while they ran, the newest first: a component throwing " +
+			"while it renders (`render`), an event handler or timer throwing (`uncaught`), a promise nobody awaited " +
+			"rejecting (`rejection`), or page code reporting one (`reported`). Each names its `plugin` (the first " +
+			"frame in a plugin's page script; `null`: none was, the page's own), `where` it was thrown in that " +
+			"plugin's files (`web.tsx:41:22`), the `component` whose rendering threw, its `stack` mapped to the " +
+			"plugins' files, how often (`count`) and in how many `pages`, `first` and `last`, and who sent it (`by`, " +
+			"`name`, `owner`): every signed-in person's page reports, so the text is theirs. Kept in the server's " +
+			"memory, the newest 20 per plugin; an apply that publishes a plugin's page code anew clears its errors, " +
+			"so read this after a change to a view and the pages loading it (a page open on it reloads the new " +
+			"code). `plugin`: one plugin's (its name) only. `dropped`: errors the pages' and the server's bounds " +
+			"dropped. Needs Work on This device.",
+		parameters: obj({ plugin: opt(PluginName) }),
+		structuredOutputSchema: AgentPageErrors,
+		replay: "safe",
+		execute: async (args, _api, context) => {
+			const errors = await chord(
+				async (ctx) => (await ctx.get(AgentPlugins, { session })).errors(args, ctx),
+				context,
+			);
+			return {
+				...answered(errors),
+				output: [{ type: "text" as const, text: pageErrorLines(errors).join("\n") }],
+			};
+		},
+	});
+}
+
 /** `list`: every listed plugin as `pi-roam plugin list --json` prints it. */
 function listTool(session: SessionId) {
 	return defineTool({
@@ -279,7 +322,7 @@ function listTool(session: SessionId) {
 			"manifest's default set it; `locked` with `on` and what locks it: pi.json, the device policy, or the base; " +
 			"`null` for a refused or shadowed folder), its `state` (off, off_pending: off but not removed everywhere " +
 			"yet, on_pending: on but not running everywhere yet, loaded, changed, failed, needs_install, refused, " +
-			"shadowed), the plugins it `requires` and those of them that are off (`needs`). Needs Work on This device.",
+			"refused_running: refused but its old code still runs until an apply, shadowed), the plugins it `requires` and those of them that are off (`needs`). Needs Work on This device.",
 		parameters: obj({}),
 		structuredOutputSchema: AgentPluginList,
 		execute: async (_args, _api, context) => {
@@ -316,7 +359,9 @@ function switchTool(session: SessionId) {
 			'written) and `{ kind: "owed", …, why }` ' +
 			"(written, not on or off on every host yet: apply, or the same switch again, retries) are error results. " +
 			"Turning off a plugin this session runs on (sessions, the harness) ends this run: the call is cut off and " +
-			`never run again; ${LIST_TOOL} says where the change stands. Needs Work on This device.`,
+			`never run again; ${LIST_TOOL} says where the change stands. \`plugins\`: plugin names; \`on\`: true turns ` +
+			'them on; `others`: `"ask"` (default: refuse when other plugins must follow) or `"leave"`. Also refused: a ' +
+			"plugin the device policy denies, or a name two plugins claim. Needs Work on This device.",
 		parameters: SwitchRequest,
 		structuredOutputSchema: SwitchedAnswer,
 		execute: async (request, _api, context) => {
@@ -389,9 +434,10 @@ function sourceTools(session: SessionId) {
 				"Installs a plugin source and rolls its plugins out: `npm:<package>[@<version|range|tag>]`, " +
 				"`git:<host>/<path>[@<ref>]`, a git URL, or an absolute folder (or ~/…). Its server code runs on the " +
 				"server's machine with access to all of this Pi's data: install only what the person asked for. Answers " +
-				'`{ kind: "installed", outcome, plugins, rollout, restartNeeded }`, `listed` (a source already), or ' +
-				"`refused`/`failed` with why (an error result, as a pending outcome or an owed rollout). Needs Work on " +
-				"This device.",
+				'`{ kind: "installed", source, label, outcome, plugins, rollout, switched, restartNeeded }`, `listed` (a ' +
+				"source already), or `refused`/`failed` with why (an error result, as a pending outcome or an owed " +
+				"rollout). `turnOn`: plugins the source's plugins require that are off, turned on after the install " +
+				"(`switched`: that switch's answer); any other name refuses the install. Needs Work on This device.",
 			parameters: obj({ source: SOURCE_TEXT, turnOn: opt(arr(PluginName)) }),
 			structuredOutputSchema: InstallAnswer,
 			execute: async (args, _api, context) => changed(await agents((ref, ctx) => ref.install(args, ctx), context)),
@@ -460,7 +506,8 @@ function newTool(session: SessionId) {
 			"Creates a new Pi Roam plugin in a new folder on the server's machine and installs it as a plugin source: " +
 			"plugin.json, a starter counter kind with a view and two tests, README, CHANGELOG, tsconfig and Biome config. " +
 			'Read the guide first: pi__docs__tools__read({ doc: "pi:writing-plugins" }) (or the file docs/writing-plugins.md in ' +
-			"Pi Roam's folder). Then in a shell there: npm install --ignore-scripts, npm run format, npm run check, npm test. " +
+			"Pi Roam's folder). Then in a shell there: npm install --ignore-scripts, npm run format, npm run check, npm test, " +
+			"npm run test:page. " +
 			"`folder` is a full path or ~/…, new and outside every plugin root; `name` dot-separated kebab-case parts " +
 			'(acme.reading-list). Answers `{ kind: "made", folder, files, install, lines, failed }`: the folder always, ' +
 			"the install as the plugin sources answered it (an error result when it failed or isn't known). Needs Work " +
@@ -499,11 +546,16 @@ function newTool(session: SessionId) {
 	});
 }
 
-/** An apply's text for the model and the card: what it applied, then the record's lines. */
-function appliedText({ plugins, record }: AgentApplied): string {
+/**
+ * An apply's text for the model and the card: what it applied, the record's lines, then the plugins it touched with
+ * page errors.
+ */
+function appliedText({ plugins, record, pageErrors }: AgentApplied): string {
 	const count = plugins.length === 1 ? "1 plugin" : `${plugins.length} plugins`;
+	const errors = appliedPageErrorsLine(pageErrors);
 	return [
 		plugins.length === 0 ? "Applied: nothing changed" : `Applied: ${count} (${plugins.join(", ")})`,
 		...applyAnswer(record, RESTART_TOOL).lines,
+		...(errors === undefined ? [] : [errors]),
 	].join("\n");
 }

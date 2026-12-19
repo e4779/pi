@@ -10,7 +10,10 @@ export const catalog = {
 		noWork:
 			"Zum Anwenden von Änderungen, Neustarten, Ein- und Ausschalten von Plugins und Ändern von Plugin-Quellen benötigen die Agenten dieser Sitzung das Recht, auf diesem Gerät zu arbeiten.",
 		notStartable: (problems: string) =>
-			`Nicht neu gestartet: Der Server würde mit dem Checkout in seinem jetzigen Zustand nicht starten, daher läuft er weiter.\n${problems}`,
+			`Nicht neu gestartet: Der Server würde mit dem Checkout in seinem jetzigen Zustand nicht starten; er läuft weiter. ${problems}`,
+		olderBase:
+			"Nicht neu gestartet: Der Server läuft auf einer älteren Basis als sein Steuerungs-Plugin; er läuft weiter. " +
+			"Starte ihn einmal in einem Terminal auf seinem Rechner mit pi-roam restart neu.",
 		policyRefuses: (problems: string) =>
 			`Nicht neu gestartet: Die Geräterichtlinie hat ein Problem, das der Start verweigern würde, daher läuft er weiter.\n${problems}`,
 		cardApplying: "Plugin-Änderungen werden angewendet",
@@ -31,6 +34,10 @@ export const catalog = {
 		cardListed: "Plugins aufgelistet",
 		cardListFailed: "Auflisten der Plugins fehlgeschlagen",
 		cardLists: (count: number) => (count === 1 ? "Plugins aufgelistet" : `Plugins ${count}-mal aufgelistet`),
+		cardErrorsReading: "Liest die Seitenfehler",
+		cardErrorsRead: "Seitenfehler gelesen",
+		cardErrorsFailed: "Lesen der Seitenfehler fehlgeschlagen",
+		cardErrorsReads: (count: number) => (count === 1 ? "Seitenfehler gelesen" : `Seitenfehler ${count}-mal gelesen`),
 		cardTurningOn: (plugin: string, count: number) =>
 			count === 1 ? `${plugin} wird eingeschaltet` : `${count} Plugins werden eingeschaltet`,
 		cardTurningOff: (plugin: string, count: number) =>
@@ -98,15 +105,18 @@ export const catalog = {
 		itemWorking: "In Arbeit",
 		itemFailed: "Fehlgeschlagen",
 		itemPlugins: "Plugins",
+		itemOpenPlugins: "Plugins öffnen",
 		toolsTitle: "Plugin-Werkzeuge",
 		toolsNote:
-			"Welche Werkzeuge für die Plugins von Pi die Agenten hier verwenden dürfen. Sie ändern, was auf diesem Pi läuft.",
+			"Agenten laden geänderte Plugins, starten den Server neu, schalten Plugins ein und aus und installieren, aktualisieren oder erstellen sie: Sie ändern, was auf diesem Pi läuft.",
 		toolsHidden: "Hier deaktiviert: Agenten hier und darunter erhalten keine Plugin-Werkzeuge.",
 		toolApply: "Plugin-Änderungen anwenden",
 		toolApplyLine: "Lädt geänderte Plugins auf dem Server und in jeder Sitzung.",
 		toolRestart: "Den Server neu starten",
 		toolRestartLine: "Die Arbeit jeder Sitzung pausiert kurz.",
 		toolConfig: "Die Konfigurationsdateien lesen",
+		toolErrors: "Seitenfehler lesen",
+		toolErrorsLine: "Was die Seiten der Leute getroffen hat, mit dem Absender.",
 		toolList: "Plugins auflisten",
 		toolSwitch: "Plugins ein- und ausschalten",
 		toolSources: "Plugin-Quellen auflisten",

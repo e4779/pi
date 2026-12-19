@@ -75,7 +75,7 @@ export const catalog = {
 		itemOpened: "Geöffnet",
 		cardTerminals: (count: number) => (count === 1 ? "Ein Terminal verwendet" : `Terminals ${count}-mal verwendet`),
 		cardTerminalTitle: (window: number) => `Terminal ${window}`,
-		cardOpen: "Öffnen",
+		cardOpen: (title: string) => `${title} öffnen`,
 		restarting: "Die Terminals starten neu. Versuche es gleich erneut.",
 		noKeptTerminals: "Dieser Rechner kann keine Terminals halten: Er braucht einen neueren pi-env-Daemon.",
 		folderMissing: (path: string) => `Auf diesem Rechner gibt es keinen Ordner ${path}.`,
@@ -94,7 +94,7 @@ export const catalog = {
 		interrupted: "Ein Neustart hat diesen Aufruf unterbrochen: Was er getan hat, ist unbekannt.",
 		toolsTitle: "Terminalwerkzeuge",
 		toolsNote:
-			"Welche Werkzeuge für die Terminals der Sitzung die Agenten hier verwenden dürfen. Personen sehen sie im Bereich Terminals.",
+			"Agenten öffnen Terminals in der Sitzung, tippen hinein und lesen, was dort läuft: Entwicklungsserver, REPLs, interaktive Programme. Du siehst dieselben Terminals im Bereich Terminals.",
 		toolsHidden: "Hier deaktiviert: Agenten hier und darunter erhalten keine Terminalwerkzeuge.",
 		toolOpen: "Terminals öffnen",
 		toolOpenLine: "Kann beim Öffnen einen Befehl ausführen.",
