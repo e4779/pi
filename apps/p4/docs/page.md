@@ -655,7 +655,7 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
 - **Select all takes a pane's region** (`data-selectable`): Cmd+A (Ctrl+A) outside a field selects the focused pane's
   selectable content alone, never the whole page, through the layout's Select all (`pi.layout.select-all`, target
   §21). A view marks the element holding what Select all should take with `data-selectable` (the transcript's rows,
-  `list/virtual-list.tsx`, the rows drawn; a document's version; a file viewer's text), the one region of its content a
+  `list/plain-list.tsx`, the rows drawn; a document's version; a file viewer's text), the one region of its content a
   person would copy whole, its selection opted in as above. Each pane handles the command in its own scope while it
   holds a region (`SelectAllCommand`, `plugins/layout/pane-commands.tsx`), taking the region around the focus, else its
   first (a pane's body takes the focus from a press on nothing focusable); in a pane without one, and in a field, the
@@ -694,9 +694,9 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   names itself with `TitleBarTitle { title, subtitle?, icon? }` after the items. The title truncates in the room the
   items leave. On a standalone phone the bar shows `subtitle / title` on one line. The subtitle takes at most a third
   of that room. At 11rem or less it disappears with the slash. Below 4rem only the icon remains, so an active session
-  keeps its status mark. Other separate bars put the subtitle below the title, drop the icon below 8rem and hide the
-  whole title below 4rem. In a shared desktop row the title takes its content's width up to eight large control heights
-  (20rem) and truncates without either cutoff. Below one large control's height (2.5rem) it omits the subtitle. The latest
+  keeps its status mark. Other bars show no subtitle, the title alone centred on the bar; a separate one drops the icon
+  below 8rem and hides the whole title below 4rem. In a shared desktop row the title takes its content's width up to
+  eight large control heights (20rem) and truncates without either cutoff. The latest
   mounted title shows; with none the bar has no title. Both items and titles render where you declare them, so they
   keep your context. The bar shows the items in tree order, your frame's before
   your screen's; what doesn't fit folds into ⋯ from the end, the deepest and last declared first, at both widths: no
@@ -824,10 +824,10 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   classes, on a scroller's ancestors. A scroller left at its content's end is put at its end, where it is then; one that follows its end itself (a transcript) marks itself `data-follows-end`, and is only told so for a frame (`data-restoring="end"`): it owns its position and puts itself there, unless a message it reveals for this visit takes the place (followed by the chrome as its content grows, a running turn would keep it restoring). A
   scroller in a sheet or a popup (a portal outside the main area) is not kept: Back closes it.
 - **A list keeps its reader's row, not the pixel**: rows whose heights may come out otherwise when the list is drawn
-  again (a virtual list's rows, estimated until drawn; rows loaded anew) carry `data-scroll-anchor="<a key stable for
+  again (a list's rows drawn anew, or loaded anew) carry `data-scroll-anchor="<a key stable for
   the row>"`. The chrome keeps the rows the scroller showed with their offsets, and on Back puts the first of them drawn
   at its offset again, however the rows above it measure now. A list that places itself must do two more things (the
-  transcript's list, `plugins/transcript/list/virtual-list.tsx`, does both). First, yield while the chrome puts it back:
+  transcript's list, `plugins/transcript/list/plain-list.tsx`, does both). First, yield while the chrome puts it back:
   the scroller carries `data-restoring` meanwhile (`"end"` while it goes to its end, which such a list follows anyway);
   otherwise it neither follows its end nor keeps its rows in place by hand, and a scroll then is the reader's place, not
   one to undo. Second, bring in the row it is put back by: while none of the rows is drawn, the scroller carries
@@ -837,10 +837,10 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   `data-scroll-wanted` goes. The chrome scrolls there, so the list draws the row, and then places the row at its offset.
   Without an answer the chrome scrolls to the pixel position on the way, and a row not loaded leaves the list there.
 - Sheets draw in `SheetFrame { title: string, onClose, children }` (modal from 48rem, full-screen drawer below); every
-  dismissal calls `onClose`, which is your `sheet.close()`, and its close button is `[data-sheet-close]`
-  (`plugins/things/sheet-frame.tsx`). A phone sheet only as tall as its content uses Elanor's `Drawer` with
-  `Drawer.Backdrop`, never a fixed panel of its own. Use `useSheet` for Back and let the drawer handle outside presses,
-  swipes, Escape and focus (`plugins/coding/strip-picker.tsx`). For form fields wrap the portal in
+  dismissal calls `onClose`, which is your `sheet.close()`. The full-screen phone frame's `[data-sheet-close]` is a
+  labeled Close button (`plugins/things/sheet-frame.tsx`). A phone sheet only as tall as its content uses Elanor's
+  `Drawer` with `Drawer.Backdrop` and a drag handle. Use `useSheet` for Back and let the drawer handle outside presses,
+  swipes, Escape and focus (`plugins/things/row-sheet.tsx`). For form fields wrap the portal in
   `Drawer.VirtualKeyboardProvider` and keep the drawer above the keyboard (`plugins/home/act.tsx`).
 - **A question before an act**: a row's act asks in place, `ConfirmPopover {
   trigger, title, text, act, onConfirm, data? }`, a popover beside the row's act button (`trigger`) at its start, at
@@ -861,8 +861,11 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
 - Elanor's `Dropdown` and `SearchableDropdown` keep their 32 px trigger and row heights.
 - The coding app's phone session strip matches the desktop tab height of 36 px by default.
   Each view tab fits its label up to the strip's width limit. It reserves the close button's space even when
-  inactive, so a second tap cannot land on a neighbouring tab. Its ×, + and Layers buttons and the controls in
-  its two picker sheets keep Elanor's own sizes.
+  inactive, so a second tap cannot land on a neighbouring tab. Its × and + buttons keep Elanor's own sizes.
+  The + drawer uses the same `RowSheet` as New's ⋯ menu. Side entries and unopened session things share one
+  scrolling `RowList` of `ChoiceRow`s.
+  The ⋯ opens `PaneTabMenu` in the same `RowSheet`. Its `ChoiceRow` list scrolls independently so the header and
+  `ActionRow` close commands stay in reach. The current choice opens in view.
 - A sheet shown at one width only (a phone drawer) is closed with `sheet.close()` when the viewport crosses, so no
   invisible sheet keeps a history entry (`plugins/coding/app-frame.tsx`).
 - **A modal route draws its own frame by the viewport** ("Modal routes" below): the person's own
@@ -871,7 +874,7 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   section beside it under a one-line head, one size whatever the section: as wide as Elanor's sidebar beside a medium
   content column (`--semantic-dimension-size-sidebar` and `-max-width-content-medium`, 48rem, with the section's
   insets: about 66rem) and 44rem tall, never wider than the viewport's padding leaves nor taller than the window less
-  its margins, so a section's rows of four columns and the keys editor's commands have room; the section scrolls with
+  its margins, so a section's rows and the keys editor's commands have room; the section scrolls with
   its foot fading out (Elanor's scroll-area fade depth, as much room at its end), so a row the edge cuts reads as more
   to scroll to; the chosen section's link is the popup's `initialFocus`; a nested sheet's `[data-nested-dialog-open]` dims it with
   `--semantic-color-background-scrim`) and a sheet at the window's height below (`Drawer`, in pages: the head, the
@@ -879,18 +882,14 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   button at the end, both 48 px targets, the bar clear of the window's controls as a `SheetFrame`'s drawer). A width
   crossing 48rem swaps one for the other: its piece (the section) is in the address and stays; what it drew inside
   goes with the frame it drew it in (a sign-in's open question closes, a section's scroll starts at the top).
-- **The person's settings draw rows of their own** (`plugins/chrome/setting-row.tsx`), not the kit's: each group of a
-  section is one Elanor `Grid` of four columns, a row a `Grid.Subgrid` (its label, the line under it, over the first
-  two; a column of room; its control or value in the last, at the end), so every row's end starts at one line; below
-  40rem of the grid's own width (a phone's sheet) a control stacks under its label at the row's whole width, a value
-  (a role) stays beside its label at the row's end. A row about one thing with an act on it (`SettingActRow`: a
-  sign-in, its name and facts over the first three columns, its Sign out at the end) keeps the act beside them at every
-  width. The window
-  owns the row and names what stands at its end: a preference's component draws only its control, given the ids of
-  the row's label and line (`PreferenceControlProps`: `aria-labelledby`, `aria-describedby`), and a choice among values
-  is `PreferenceChoice` (Elanor's `Dropdown`, `/v1/web/preferences`); the profile's name is an Elanor `Input` there,
-  saved as it is left; a row a plugin adds to the profile (`profileRow`, `/v1/web/preferences`: a linked account's)
-  draws itself with `ProfileValueRow`, the profile's own read-only row, or nothing. An editor too big for a row is a section of its own (`preferenceSection`, the keys editor's):
+- **The person's settings draw the kit's rows**, as a Settings face does (Mario, 2026-12-20: one look for both): each
+  group of a section is a `RowList` under its `RowHeading`. A preference's component draws its whole row from the
+  row's title and line (`PreferenceControlProps`: `label`, `description`); a choice among values is `PreferenceChoice`
+  (a `PickRow`: a menu on a wide viewport, a small sheet on a phone, `/v1/web/preferences`), its refusal under the row.
+  The profile's role and groups are `ValueRow`s, its name an Elanor `Input` at a `ValueRow`'s end (`control`), saved
+  as it is left; a row a plugin adds to the profile (`profileRow`, `/v1/web/preferences`: a linked account's) draws
+  itself with `ProfileValueRow` (a `ValueRow`) or nothing. A sign-in is a `ValueRow` with its facts as its line and its
+  Sign out at its end. An editor too big for a row is a section of its own (`preferenceSection`, the keys editor's):
   target §16.
 - Panes: `PaneLayout` (splits and tabs on a desktop, chips on a phone), a host's grid in a stored page slot of its own
   (`parsePaneTree` reads it back). Hand the layout your whole tree and the panes you have (it hides the rest, never
@@ -912,7 +911,7 @@ useEffect(() => setParentSummary(summary), [summary]); // the parent renders, th
   edge, where every top group's content starts). The tabs stand at the bottom. In a browser the band's ⋯ centres
   on the whole row like the account; other controls centre on the tabs.
   Each band's tabs and controls keep in the widest free span over its group. Tabs scroll there (a fade where
-  one is cut, "+n" listing those out of sight). The window drags from the band's empty parts, never from a tab.
+  one is cut). The ⋯ lists all tabs in that group. The window drags from the band's empty parts, never from a tab.
   Down, each band stays in its group. If even the controls alone don't fit, the band scrolls sideways to keep
   them reachable. Never one band up and another down, and the decision
   reads only geometry (the window, the splits, the rail, the regions), never the tabs: adding a tab never moves the
@@ -1163,6 +1162,18 @@ useCommand(NewTerminal, canMake ? () => create.run((ctx) => terminals.create({ a
   (`useCommandMenuInput().setQuery` sets the query, `useCommandMenuChip` adds a chip of the page's own to the field, a
   parent's before its parts').
   A control opens the menu on a titled page with `useOpenCommandMenu()`.
+- **Query actions** use the same command declaration and handler. Add
+  `forQuery: { title: (query) => messages.message("searchFor", query), placeholder: messages.message("enterText") }`
+  to a command that opens a page. The menu offers the query-specific title after the ranked results. Picking it
+  seeds the page's field with the query, available through `useCommandMenuQuery()`. The chip uses the command's
+  ordinary title. Picking that title directly opens the page with an empty field. The handler still takes no arguments.
+  For a destination that opens directly, contribute a mention type with a `source` and an `open` that returns a target.
+  The menu asks with `purpose: "open"` and ranks those matches alongside commands. An optional `hint` appears
+  beside the title, such as the session's workspace name or the kind of document.
+  The menu aligns icons with the first line of each result. Custom pages can use the same layout inside
+  `SearchDialog.Result` with `CommandResultContent` from `/v1/web/commands`. Pass the icon as `icon` and the content
+  as children. For a two-line excerpt use `<Text><SearchDialog.ResultExcerpt>{snippet}</SearchDialog.ResultExcerpt></Text>`.
+  The optional `timestamp` appears at the top right.
 - **A narrower part** (a list whose Backspace deletes the selected row) wraps itself in `<CommandScope>`; the base and
   the built-ins draw every other scope (the page, the main area, each hosted view and pane, the sheets and popups, and
   what a title bar item or a drawer portals out of its scope). A command taking args declares their schema (`args`,
@@ -1176,6 +1187,11 @@ useCommand(NewTerminal, canMake ? () => create.run((ctx) => terminals.create({ a
   element too, stop only the plain keys it takes, never a chord (`plugins/files/files-tree.tsx`, the folder menu's
   trigger). The one exception: a field recording a key (`plugins/commands/key-recorder.tsx`) stops every press it
   records, chords included, in its capture phase: the press is the new key's text, never a command's.
+- **How Cmd+K finds it** depends on the best match against the title and any localized words or phrases in
+  `searchTerms`. For equal scores, a title match comes first. Then `priority` breaks ties between commands
+  (higher first, default 0). Typing “session” puts New session and Switch session… (priority 1) above Rename session.
+  “Change session” also finds Switch session… through its localized search term. A destination beats a command only
+  with a higher score. An exact title or search term opens a query action with an empty field.
 - **A command's keys on a button:** `useCommandKeys(Command)` ("⇧⌘T"), `null` for none.
 - **Menus and popovers** are `/v1/web`'s `Menu`, `ContextMenu` and `Popover`, never Elanor's own: their root takes
   `usePopup` (closed on Back) and their popup is a modal scope, so a key pressed inside goes to the page-level commands
@@ -1457,8 +1473,8 @@ useCommand(MoveSession, () => ({ page: <MoveToPage session={workspace} /> })); /
 | A menu from `/v1/web`'s wrapper on the caller's `usePopup`; a context menu noting its change in the same event (a copy of the answer, its link kept) | `plugins/chrome/corner-button.tsx` (`DesktopCorner`), `plugins/things/rows.tsx` (`PickMenuRow`), `plugins/transcript/send-menu.tsx` |
 | A sheet's frame as a modal command scope on its popup's element | `plugins/things/sheet-frame.tsx` (`FramedSheet`: `useOverlayCommandScope`) |
 | A modal route: its registration and piece, its two frames by the viewport, each popup a modal command scope (`useOverlayCommandScope`), sections chosen in place; its host in the frame | `plugins/chrome/contract.web.ts` (`MeModalRoute`, `meRoute`), `plugins/chrome/me-modal-route.tsx` (`MeModalRoutePart`, `DesktopMe`, `PhoneMe`), `plugins/chrome/modal-route-host.tsx` (`ModalRouteHost`, `Hosted`); the base's `src/things/modal-route-view.ts`, `src/api/v1/web/route.ts` (`navigate`, `modalRoutePath`, `replaceModalRoute`, `closeModalRoute`) |
-| A preference's control in the person's own modal route, named by the row the window draws: a choice, saved at once, its failure under it | `plugins/chrome/theme.tsx` (`ThemePicker`), `plugins/transcript/detail-picker.tsx` (`DetailPicker`); `plugins/preferences/contract.web.ts` (`PreferenceView`: `group`, `description`; `PreferenceControlProps`, `PreferenceChoice`), `plugins/preferences/choice.tsx` |
-| The window's rows on Elanor's grid of four columns, the window owning the row and naming its end; a field saved as it is left, Escape taking the edit back | `plugins/chrome/setting-row.tsx` (`SettingRow`, `SettingActRow`), `plugins/chrome/me-profile.tsx` (`NameField`), `plugins/chrome/me-preferences.tsx` (`PreferenceRow`) |
+| A preference's row in the person's own modal route, drawn from its title and line: a choice, saved at once, its failure under the row | `plugins/chrome/theme.tsx` (`ThemePicker`), `plugins/transcript/detail-picker.tsx` (`DetailPicker`); `plugins/preferences/contract.web.ts` (`PreferenceView`: `group`, `description`; `PreferenceControlProps`, `PreferenceChoice`), `plugins/preferences/choice.tsx` |
+| A field at a kit row's end, saved as it is left, Escape taking the edit back | `plugins/chrome/me-profile.tsx` (`NameRow`), `plugins/chrome/me-preferences.tsx` (`PreferenceRow`) |
 | A section of its own in the person's settings, its own segments in the modal route's piece, opened from a command | `plugins/commands/keys-section.tsx` (`KeysSection`, `openKeysFor`); `plugins/preferences/contract.web.ts` (`preferenceSection`) |
 | A link: each entry a plain `href` | `plugins/chrome/corner-button.tsx` (`DesktopCorner`), `plugins/chrome/app-tiles.tsx` |
 | A view's piece: `useHostedRoute`; a host mapping pieces to history | `src/things/hosted-route.ts` (`useHostedRoute`), `plugins/things/page-view.tsx` (`Shown`, `usePageStep`) |

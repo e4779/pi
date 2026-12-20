@@ -47,11 +47,8 @@ export const messages = codingPlugin.messages({
 		sessionName: "Session",
 		cantStartHere: "A session can't be started here.",
 		chooseModelFirst: "Choose a model first.",
-		firstNotSent: "The session was made, but this message couldn't be sent to it.",
 		/** The start screen closed while a send waited for the place to load: nothing was made. */
 		startClosed: "The start screen closed before this message was sent.",
-		/** A failed first message's session takes the next send (its location shown read only). */
-		sendsIntoKept: "Sending again goes into the session already started, working where shown.",
 		notAvailable: "Not available",
 		name: "Name",
 		folder: "Folder",
@@ -67,6 +64,10 @@ export const messages = codingPlugin.messages({
 		resizeRail: "Resize the sidebar",
 		settings: "Settings",
 		home: "Home",
+		sessionSettings: "Session Settings",
+		sessionSettingsShare: "Share",
+		sessionSettingsManage: "Manage",
+		search: "Search",
 		inbox: "Inbox",
 		inboxSubtitle: "Requests from your workspaces",
 		inboxCount: (count: string, single: boolean) =>
@@ -106,18 +107,6 @@ export const messages = codingPlugin.messages({
 		requestLoadFailed: "Couldn't load the request.",
 		// The rail's top row.
 		new: "New",
-		searchSessions: "Search sessions",
-		closeSearch: "Close search",
-		sessionSearchResults: "Sessions",
-		messageSearchResults: "Messages",
-		moreSessionMatches: "More sessions",
-		sessionSearchUnavailable: "Session title search is unavailable.",
-		searching: "Searching…",
-		searchEmpty: "No results found",
-		messageSearchEmpty: "No matching messages.",
-		searchMatches: (count: number) => (count === 1 ? "1 result" : `${count} results shown`),
-		searchUnavailable: "Message search is unavailable.",
-		searchRetry: "Retry",
 		// The rail foot's things switch: what a press does.
 		showThings: "Show things",
 		hideThings: "Hide things",
@@ -172,6 +161,7 @@ export const messages = codingPlugin.messages({
 		showSidebar: "Show sidebar",
 		hideSidebar: "Hide sidebar",
 		closeSidePanel: "Close side panel",
+		openInbox: "Open inbox",
 		hide: "Disable here",
 		show: "Enable here",
 		share: "Share…",
@@ -208,8 +198,6 @@ export const messages = codingPlugin.messages({
 		// Things · N in a session's header (`session-things.tsx`).
 		sessionThings: (count: number) => `Things · ${count}`,
 		sessionThingsTitle: "This session's things",
-		// The tip of the recall button beside a tab group's "+" (`recall-things.tsx`): the things it holds.
-		thingsNotShown: (count: number) => (count === 1 ? "1 thing not shown" : `${count} things not shown`),
 		// Who is in the session, its chip above the composer (`session-here.tsx`): the words, then its label naming the
 		// people here.
 		hereRest: (count: number) => `+ ${formatNumber(count)} others`,

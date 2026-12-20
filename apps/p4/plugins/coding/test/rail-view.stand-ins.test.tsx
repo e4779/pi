@@ -2,7 +2,7 @@
 // page stand-ins (`coding-stand-ins.tsx`), with the exact history moves of each step: a place's Settings from its ⋯ in
 // one step; a place's and a session's row dragged as their mentions, with their address (at the Pi's public origin once
 // known, the page's own while it isn't, the drag never held back); a project's + with Session
-// opening the start screen there, Back returning; Search and Inbox above + New, no headings, each session once,
+// opening the start screen there, Back returning; Search and Inbox below + New, no headings, each session once,
 // sessions, places, Archive and things (on by the rail foot's things switch); + New opens the add sheet at once
 // (Recommended first), Back closes it; a place opening with another app: its icon labelled, a click on it leaves the
 // coding app for that app in one step, Back returns, a session below it stays in the coding app with no "Open in" in
@@ -29,6 +29,7 @@ import { droppedMentions } from "@earendil-works/p4/v1/web/mentions";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { agentOf } from "../../../test/agent-stand-in.ts";
 import { at, codingStandIns, DEPLOY_FIX, LOOSE, P3, PI, sessionPlace } from "../../../test/coding-stand-ins.tsx";
+import { menuClosed, piKeysStandIn } from "../../../test/command-menu-rows.ts";
 import { dragData } from "../../../test/drag-data.ts";
 import { pathTo } from "../../../test/page-tools.ts";
 import codingDeepPins from "../../../test/plugins/coding-deep-pins/web.tsx";
@@ -170,11 +171,13 @@ for (const viewport of [DESKTOP, PHONE]) {
 		});
 
 		// Mario, 2026-12-08: the rail was four rows of chrome, headings, Active repeating the session, a tree-hide button.
-		it(`draws Search and Inbox above New, no headings, each session once; the foot's switch shows things (${form})`, async () => {
+		it(`draws Search and Inbox below New, no headings, each session once; the foot's switch shows things (${form})`, async () => {
 			page = await codingStandIns(
 				{
 					address: at([PI, LOOSE]),
 					viewport,
+					builtIns: ["commands"],
+					serve: [piKeysStandIn()],
 					thingsInPi: [{ thing: tools, kind: CodingToolsKind.name, name: "Tools", ticks: ["read"] }],
 				},
 				context,
@@ -185,15 +188,15 @@ for (const viewport of [DESKTOP, PHONE]) {
 				? "[data-coding-drawer] [data-coding-rail]"
 				: "[data-coding-sidebar] [data-coding-rail]";
 			await present(`${rail} [data-coding-row='${P3}']`);
-			const toolbar = `${rail} [data-coding-rail-actions]`;
-			const search = await present(`${toolbar} [data-coding-search-toggle]`);
-			const inbox = await present(`${toolbar} [data-coding-search-toggle] + [data-coding-inbox-entry]`);
-			assert.equal(search.textContent, "");
-			assert.equal(inbox.textContent, "");
-			const create = await present(`${rail} [data-coding-new]`);
-			const more = await present(`${rail} [data-coding-new] + [data-coding-new-more]`);
-			search.focus();
-			for (const next of [inbox, create, more]) {
+			const actions = `${rail} [data-coding-rail-actions]`;
+			const create = await present(`${actions} [data-coding-new]`);
+			const more = await present(`${actions} [data-coding-new] + [data-coding-new-more]`);
+			const search = await present(`${actions} [data-command-menu-button]`);
+			const inbox = await present(`${actions} [data-command-menu-button] + [data-coding-inbox-entry]`);
+			assert.equal(search.textContent, "Search");
+			assert.equal(inbox.textContent, "Inbox");
+			create.focus();
+			for (const next of [more, search, inbox]) {
 				await page.user.keyboard("{Tab}");
 				assert.ok(document.activeElement === next, "Tab follows the displayed order");
 			}
@@ -943,23 +946,30 @@ for (const viewport of [DESKTOP, PHONE]) {
 	describe(`a plugin's section in the rail (${form})`, () => {
 		it("places a contributed action by order in the header and keeps it mounted while searching", async () => {
 			page = await codingStandIns(
-				{ address: at([PI]), viewport, facets: [{ name: "coding-pins", facet: codingPins }] },
+				{
+					address: at([PI]),
+					viewport,
+					builtIns: ["commands"],
+					serve: [piKeysStandIn()],
+					facets: [{ name: "coding-pins", facet: codingPins }],
+				},
 				context,
 			);
 			await openRail(page, viewport);
 			const header = "[data-coding-rail-actions]";
-			const search = await present(`${header} [data-coding-search-toggle]`);
+			const search = await present(`${header} [data-command-menu-button]`);
 			const extra = `[data-test-root-action='${PI}']`;
-			const action = await present(`${header} [data-coding-search-toggle] + ${extra}`);
+			const action = await present(`${header} [data-command-menu-button] + ${extra}`);
 			await present(`${header} ${extra} + [data-coding-inbox-entry]`);
 			assert.equal(document.querySelectorAll(extra).length, 1, "no second copy among the groups");
 			await page.user.click(action);
 			await present("[data-coding-things-switch='on']");
 			await page.user.click(search);
-			await present("[data-coding-search]");
-			assert.ok(action.closest("[hidden]"), "the field replaces the header");
+			await present("[data-command-menu] input");
+			assert.ok(document.querySelector(extra) === action, "search keeps header actions mounted");
 			await page.user.keyboard("{Escape}");
-			await waitFor(() => assert.ok(document.activeElement === search));
+			await waitFor(menuClosed);
+			if (viewport.phone) await openRail(page, viewport);
 			assert.ok(document.querySelector(extra) === action && !action.closest("[hidden]"));
 			assert.deepEqual(page.errors, []);
 		});
@@ -989,15 +999,15 @@ for (const viewport of [DESKTOP, PHONE]) {
 			await waitFor(() => assert.ok(document.querySelector("[data-coding-action]") === null, "the menu closed"));
 			if (viewport.phone)
 				await waitFor(() => assert.ok(document.querySelector("[data-coding-drawer] [data-coding-rail]") === null));
-			// Its row menu's Settings opens its Settings face; Back returns.
+			// Its row menu's Settings opens the tab; Back returns.
 			const here = page.history.url;
 			await openRail(page, viewport);
 			await page.user.click(await present(`${rail} [data-test-root-sessions] [data-coding-more]`));
 			await page.user.click(await present("[data-coding-action='pi.coding.settings']"));
-			await present('[data-things-settings="workspace"]');
+			await present('[data-coding-session-settings="things"]');
 			page.back();
-			await waitFor(() => assert.ok(document.querySelector("[data-things-settings]") === null, "Back returns"));
-			assert.equal(page.history.url, here);
+			await waitFor(() => assert.equal(page!.history.url, here, "Back returns to the session"));
+			await present('[data-coding-area="transcript"]');
 			assert.deepEqual(page.errors, []);
 		});
 	});
