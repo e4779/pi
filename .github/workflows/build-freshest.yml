@@ -1,8 +1,9 @@
 name: build-freshest
 
-# Своя сборка p4 из мэйна апстрима. Форма как у апстримовского релизного пути: джоб daemons
-# (env-daemons.yml, stamp: true) кладёт артефакты pi-env-*, а p4-build.yml забирает их из своего
+# Своя сборка Pi Roam из мэйна апстрима. Форма как у апстримовского релизного пути: джоб daemons
+# (env-daemons.yml, stamp: true) кладёт артефакты pi-env-*, а pi-roam-build.yml забирает их из своего
 # же ранна (download-artifact v4 не видит чужие ранны) — поэтому оба джоба здесь, а не один.
+# Апстрим 20 дек переименовал p4-* в pi-roam-*; артефакт теперь pi-roam-build.tar.
 on:
   workflow_dispatch:
 permissions: {}
@@ -14,9 +15,9 @@ jobs:
       stamp: true
     permissions:
       contents: read
-  p4-build:
+  pi-roam-build:
     needs: daemons
-    uses: ./.github/workflows/p4-build.yml
+    uses: ./.github/workflows/pi-roam-build.yml
     with:
       sha: fc40ba6df70414eb8a650e98fc8941a730ae0cd3
       retention-days: 7
