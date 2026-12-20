@@ -10,7 +10,7 @@ jobs:
   daemons:
     uses: ./.github/workflows/env-daemons.yml
     with:
-      ref: b26feb748c83e678aecd1945bf9706cde0b2b278
+      ref: fc40ba6df70414eb8a650e98fc8941a730ae0cd3
       stamp: true
     permissions:
       contents: read
@@ -18,7 +18,7 @@ jobs:
     needs: daemons
     uses: ./.github/workflows/p4-build.yml
     with:
-      sha: b26feb748c83e678aecd1945bf9706cde0b2b278
+      sha: fc40ba6df70414eb8a650e98fc8941a730ae0cd3
       retention-days: 7
     permissions:
       contents: read
